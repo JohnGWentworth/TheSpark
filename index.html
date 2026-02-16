@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Spark</title>
+    <!-- React and Babel CDNs -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse-amber { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        @keyframes scanline { 0% { bottom: 100%; } 100% { bottom: 0%; } }
+        @keyframes glitch { 0% { transform: translate(0); } 20% { transform: translate(-2px, 2px); } 40% { transform: translate(-2px, -2px); } 60% { transform: translate(2px, 2px); } 80% { transform: translate(2px, -2px); } 100% { transform: translate(0); } }
+        .animate-in { animation: fade-in 0.8s ease-out forwards; }
+        .animate-distress { animation: pulse-amber 2s infinite; }
+        .animate-glitch { animation: glitch 0.3s cubic-bezier(.25, .46, .45, .94) both infinite; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        .glow-transition { transition: background 3s ease-in-out; }
+        .terminal-glow { text-shadow: 0 0 8px rgba(245, 158, 11, 0.3); }
+        .scanline {
+            width: 100%;
+            height: 1px;
+            background: rgba(245, 158, 11, 0.05);
+            position: absolute;
+            animation: scanline 10s linear infinite;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="bg-black text-zinc-300 font-mono overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- SVG Icons ---
+        const Package = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m7.5 4.27 9 5.15" /><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>
+        );
+        const Flame = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></svg>
+        );
+        const Hammer = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0-.83-.83-.83-2.17 0-3L12 9" /><path d="M17.64 15 22 10.64" /><path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86c0-1.38.63-2.68 1.71-3.53l.11-.09c.47-.37.53-1.05.15-1.52a1.09 1.09 0 0 0-1.54-.12l-.12.1c-1.27 1.03-2 2.58-2 4.22v.8c0 .86-.33 1.66-.94 2.27l-1.21 1.21" /><path d="m15.13 8.87-.76-.76c-.61-.61-1.44-.97-2.31-.97h-.36c-1.63 0-3.17.72-4.21 1.98l-.11.14c-.37.46-.3 1.13.15 1.5.42.34 1.01.32 1.42-.05l.13-.13c.63-.63 1.48-.99 2.37-.99h.73c.87 0 1.7.35 2.31.96l.77.77" /></svg>
+        );
+        const Compass = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></svg>
+        );
+        const Radio = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
+        );
+        const Database = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+        );
+        const BookOpen = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h9z" /></svg>
+        );
+        const MapPin = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>
+        );
+        const Zap = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
+        );
+        const Skull = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12.5 17-.5-1-.5 1h1z"/><path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/></svg>
+        );
+        const Check = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="20 6 9 17 4 12"/></svg>
+        );
+        const Power = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+        );
+
+        // --- AUDIO ENGINE ---
+        const sfx = {
+            ctx: null,
+            init: () => {
+                if (!sfx.ctx) {
+                    sfx.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (sfx.ctx.state === 'suspended') {
+                    sfx.ctx.resume();
+                }
+            },
+            playTone: (freq, type, duration) => {
+                if (!sfx.ctx) return;
+                const osc = sfx.ctx.createOscillator();
+                const gain = sfx.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, sfx.ctx.currentTime);
+                gain.gain.setValueAtTime(0.1, sfx.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, sfx.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(sfx.ctx.destination);
+                osc.start();
+                osc.stop(sfx.ctx.currentTime + duration);
+            },
+            click: () => sfx.playTone(800, 'square', 0.05),
+            hover: () => sfx.playTone(400, 'sine', 0.02),
+            error: () => sfx.playTone(150, 'sawtooth', 0.2),
+            success: () => {
+                sfx.playTone(440, 'sine', 0.1);
+                setTimeout(() => sfx.playTone(880, 'sine', 0.2), 100);
+            },
+            ambience: null
+        };
+
+        // --- UI Component: Cooldown Button ---
+        const CooldownButton = ({ onClick, cooldown, max, children, className, disabled }) => {
+            const progress = (cooldown / max) * 100;
+            const handleClick = () => {
+                if (!disabled && cooldown <= 0) {
+                    sfx.click();
+                    onClick();
+                } else {
+                    sfx.error();
+                }
+            };
+            
+            return (
+                <button 
+                    onClick={handleClick}
+                    disabled={disabled || cooldown > 0}
+                    className={`relative overflow-hidden w-full px-6 py-3 border border-zinc-700 hover:border-zinc-400 transition-colors flex items-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+                >
+                    <div className="absolute left-0 bottom-0 h-1 bg-zinc-500 transition-all duration-100 ease-linear" style={{ width: `${progress}%` }} />
+                    <span className="relative z-10 flex items-center gap-3 uppercase tracking-tight text-xs font-bold">{children}</span>
+                </button>
+            );
+        };
+
+        const App = () => {
+            // --- CONSTANTS ---
+            const GENERATOR_POOLS = {
+                prefixes: ["Frost-Bitten", "Sunken", "Abandoned", "Crystalline", "Silent", "Hollow", "Ruined", "Dying", "Petrified"],
+                nouns: ["Mart", "Sanctuary", "Aegis Hub", "Complex", "Larder", "Academy", "Research Wing", "Silo", "Refuge"],
+                traits: [
+                    { name: "Radiated", effect: { crystallization: 15, health: -5 } },
+                    { name: "Frozen", effect: { crystallization: 8, sticks: 6, fur: 2 } },
+                    { name: "Resource-Rich", effect: { scrap: 12, meat: 3, fur: 2 } },
+                    { name: "Collapsing", effect: { health: -20, scrap: 8 } },
+                    { name: "Stable", effect: { sticks: 4, scrap: 4 } },
+                    { name: "Tech-Cache", effect: { tech: 2, scrap: 5 } }
+                ]
+            };
+
+            const LORE_POOL = [
+                { id: 'diary-1', category: 'WORLD', text: "Scraps of a diary: 'The sun hasn't been yellow in weeks. It's a pale, sickly grey now. The birds fell first. They couldn't breathe the new sky.'" },
+                { id: 'audio-1', category: 'MILITARY', text: "Rusted audio-log: '...transmission cuts... Checkpoint Aegis is being overrun by the ash. If you can hear this, stay in your soot-shells. Do not attempt extraction.'" },
+                { id: 'note-1', category: 'PERSONAL', text: "Faded note: 'Daddy went to the supermarket for milk three days ago. I'm keeping the fire small so the monsters don't see. But it's so cold, Mama.'" },
+                { id: 'graffiti-1', category: 'WORLD', text: "Graffiti on a school wall: 'WE BROKE THE SKY AND THE SKY BROKE US.'" },
+                { id: 'medical-1', category: 'SCIENCE', text: "Medical report fragment: 'Patient Zero showed signs of crystallization within 4 hours. No known biological cause. The air is literally turning to glass.'" },
+                { id: 'scav-1', category: 'WORLD', text: "Scavenger's mark: 'DANGER. The air screams here. If the wind starts to whistle, your lungs are already turning.'" },
+                { id: 'clerk-1', category: 'PERSONAL', text: "Clerk's Log: 'Day 4 of the Grey Noon. I've finished the inventory. We have enough canned peas to last until the world becomes a statue.'" }
+            ];
+
+            const WORLD_ARCHIVES = [
+                {
+                    title: "THE GREY NOON: PHASE SHIFT",
+                    content: "Thirty years ago, at exactly 12:00 PM GMT, the world didn't end with a bang, but with a transition. Scientists later dubbed it 'Atmospheric Solidification.' The moisture in our upper atmosphere underwent a crystalline mutation. It didn't turn to ice; it turned to a non-reactive, ashen dust. The sky turned concrete grey instantly. The greenhouse effect failed within 72 hours, plunging the planet into a permanent, freezing twilight."
+                },
+                {
+                    title: "BIOLOGY OF THE ASHEN LUNG",
+                    content: "Solidified dust is chemically inert but physically destructive. When inhaled, the microscopic crystals bind to soft tissue. The body tries to process it, but the crystals act as a lattice, encouraging organic molecules to align into a brittle, glass-like state. First come the joints—stiffening like rusted machinery. Then the lungs. Without a soot-shell's thermal updraft, a human becomes a petrified monument to their own suffocation."
+                },
+                {
+                    title: "THE ORIGIN OF SOOT-SHELLS",
+                    content: "The shells were a desperate invention of the mid-period survivors. By lining subterranean rooms with lead-paint (to block radiation) and burning pre-cataclysm timber, a localized heat-pocket is formed. The specific chemical reaction of 'Old Wood' creates a thermal pillar that pushes the heavier ash-clouds away. To live in a shell is to exist in a permanent battle against the dust's desire to settle."
+                },
+                {
+                    title: "THE SPIRE & THE SIGNAL",
+                    content: "The Spire is the last bastion. A research station sitting 12,000 feet above the dust layer. From their height, they still see the sun as a yellow orb. They transmit the 'Signal' continuously, hoping to guide survivors to the technologies needed to reverse the Solidification. They seek 'The Spark'—a fusion core capable of heating the atmosphere enough to turn the dust back into water vapor."
+                }
+            ];
+
+            const RADIO_LOGS = [
+                { id: 0, threshold: 10, sender: "ELIAS", text: "Is anyone receiving? Frequency check... If you can hear this, you've managed to ignite a shell. Keep it burning. The ash is gathering outside your door." },
+                { id: 1, threshold: 30, sender: "ELIAS", text: "The signal is stabilizing. I can see your shell's thermal signature on my scan. You're in a dense sector. There should be ruins nearby—old stores, schools. Scavenge them, but be careful of the glass-winds." },
+                { id: 2, threshold: 60, sender: "ELIAS", text: "Your fire is strong enough to clear the threshold. You can see the door now, can't you? The world out there isn't like you remember. It's beautiful, in a petrified sort of way." },
+                { id: 3, threshold: 90, sender: "WARNING", text: "CRITICAL: ASHEN SOLIDIFICATION DENSITY INCREASING. THE SPIRE DETECTS A PHASE SHIFT IN YOUR SECTOR. MAINTAIN MAXIMUM FIRE INTENSITY." },
+                { id: 4, threshold: 999, sender: "ELIAS", text: "Reading a massive energy spike! You've successfully integrated the core. The Spark is igniting!" } // Triggered by victory
+            ];
+
+            // --- STATE ---
+            const [gameState, setGameState] = useState('START'); // START, PLAYING, GAMEOVER, VICTORY
+            const [logs, setLogs] = useState([{ text: "the room is freezing. the fire is a memory.", id: 'init' }]);
+            const [resources, setResources] = useState({ sticks: 2, fur: 0, meat: 0, scrap: 0, tech: 0, health: 100, crystallization: 0 });
+            const [unlocked, setUnlocked] = useState({ fire: false, scavenge: false, workshop: false, journal: false, radio: true, archives: true, suit: false, discoveredPOIs: [] });
+            const [cooldowns, setCooldowns] = useState({ sticks: 0, fire: 0, scavenge: 0, explore: 0 });
+            const [discoveredLoreIds, setDiscoveredLoreIds] = useState([]);
+            const [activeTab, setActiveTab] = useState('room');
+            const [activePOI, setActivePOI] = useState(null);
+            const [fireIntensity, setFireIntensity] = useState(0);
+            const [radioMessages, setRadioMessages] = useState([]);
+            const [hasNewRadio, setHasNewRadio] = useState(false);
+            const [hasNewJournal, setHasNewJournal] = useState(false);
+            const [hasNewArchives, setHasNewArchives] = useState(false);
+            const [hasNewWastes, setHasNewWastes] = useState(false);
+            const [gameOver, setGameOver] = useState(false);
+            const [victory, setVictory] = useState(false);
+            const [deathReason, setDeathReason] = useState("");
+            const [newItems, setNewItems] = useState([]); // Track unseen items by ID
+
+            const logEndRef = useRef(null);
+            const audioCtxRef = useRef(null);
+            const noiseNodeRef = useRef(null);
+
+            // --- HELPERS ---
+            const markSeen = (id) => {
+                if (newItems.includes(id)) {
+                    setNewItems(prev => prev.filter(i => i !== id));
+                }
+            };
+
+            const markNew = (id) => {
+                setNewItems(prev => [...prev, id]);
+            };
+
+            // --- LOAD GAME ---
+            useEffect(() => {
+                const saved = localStorage.getItem('the_spark_save_v1');
+                if (saved) {
+                    try {
+                        const s = JSON.parse(saved);
+                        setResources(s.resources);
+                        setUnlocked(s.unlocked);
+                        setDiscoveredLoreIds(s.discoveredLoreIds);
+                        setRadioMessages(s.radioMessages);
+                        setFireIntensity(s.fireIntensity);
+                        // Don't auto-start, let user click to init audio
+                    } catch (e) {
+                        console.error("Save file corrupted");
+                    }
+                }
+            }, []);
+
+            // --- AUTO SAVE ---
+            useEffect(() => {
+                const timer = setInterval(() => {
+                    if (gameState === 'PLAYING') {
+                        localStorage.setItem('the_spark_save_v1', JSON.stringify({
+                            resources, unlocked, discoveredLoreIds, radioMessages, fireIntensity
+                        }));
+                    }
+                }, 5000);
+                return () => clearInterval(timer);
+            }, [resources, unlocked, discoveredLoreIds, radioMessages, fireIntensity, gameState]);
+
+            // --- AUDIO LOOP ---
+            const initAudio = () => {
+                sfx.init();
+                sfx.click();
+                setGameState('PLAYING');
+                
+                if (audioCtxRef.current) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const ctx = sfx.ctx; // Use global context
+                audioCtxRef.current = ctx;
+
+                // Create a low hum (Brownian-ish noise)
+                const bufferSize = 2 * ctx.sampleRate,
+                noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate),
+                output = noiseBuffer.getChannelData(0);
+                let lastOut = 0.0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    output[i] = (lastOut + (0.02 * white)) / 1.02;
+                    lastOut = output[i];
+                    output[i] *= 3.5; 
+                }
+
+                const noise = ctx.createBufferSource();
+                noise.buffer = noiseBuffer;
+                noise.loop = true;
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 100;
+
+                const gain = ctx.createGain();
+                gain.gain.value = 0.05;
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+                
+                noise.start();
+                noiseNodeRef.current = { gain, filter };
+            };
+
+            // Update audio based on game state
+            useEffect(() => {
+                if (noiseNodeRef.current && audioCtxRef.current) {
+                    const intensity = Math.max(0.01, fireIntensity / 100);
+                    noiseNodeRef.current.gain.gain.setTargetAtTime(0.05 + (intensity * 0.1), audioCtxRef.current.currentTime, 0.5);
+                    noiseNodeRef.current.filter.frequency.setTargetAtTime(100 + (intensity * 300), audioCtxRef.current.currentTime, 0.5);
+                }
+            }, [fireIntensity]);
+
+            // --- GENERATION LOGIC ---
+            const generatePOI = () => {
+                const prefix = GENERATOR_POOLS.prefixes[Math.floor(Math.random() * GENERATOR_POOLS.prefixes.length)];
+                const noun = GENERATOR_POOLS.nouns[Math.floor(Math.random() * GENERATOR_POOLS.nouns.length)];
+                const trait = GENERATOR_POOLS.traits[Math.floor(Math.random() * GENERATOR_POOLS.traits.length)];
+                return {
+                    id: `poi-${Date.now()}`,
+                    name: `${prefix} ${noun}`,
+                    trait: trait.name,
+                    effect: trait.effect,
+                    color: trait.name === 'Radiated' ? 'text-red-500' : 'text-amber-500/80'
+                };
+            };
+
+            const addLog = (text) => {
+                setLogs(prev => [...prev, { text, id: `${Date.now()}-${Math.random()}` }].slice(-20));
+            };
+
+            const resetGame = () => {
+                localStorage.removeItem('the_spark_save_v1');
+                setResources({ sticks: 2, fur: 0, meat: 0, scrap: 0, tech: 0, health: 100, crystallization: 0 });
+                setUnlocked({ fire: false, scavenge: false, workshop: false, journal: false, radio: true, archives: true, suit: false, discoveredPOIs: [] });
+                setCooldowns({ sticks: 0, fire: 0, scavenge: 0, explore: 0 });
+                setLogs([{ text: "rebooting system... connection established. soot-shell protocol initialized.", id: 'reboot' }]);
+                setFireIntensity(0);
+                setDiscoveredLoreIds([]);
+                setRadioMessages([]);
+                setHasNewRadio(false);
+                setHasNewJournal(false);
+                setHasNewArchives(false);
+                setHasNewWastes(false);
+                setNewItems([]);
+                setActiveTab('room');
+                setActivePOI(null);
+                setGameState('PLAYING');
+                setDeathReason("");
+                sfx.success();
+            };
+
+            useEffect(() => { logEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [logs]);
+
+            // --- PROGRESSION TRIGGERS ---
+            useEffect(() => {
+                const triggered = RADIO_LOGS.find(log => fireIntensity >= log.threshold && !radioMessages.find(m => m.text === log.text));
+                if (triggered) {
+                    setRadioMessages(prev => [triggered, ...prev]);
+                    markNew(triggered.id);
+                    setHasNewRadio(true);
+                    addLog(`Incoming transmission on 114.2MHz...`);
+                    sfx.playTone(600, 'sine', 0.1);
+                }
+                
+                if (fireIntensity > 10 && !unlocked.fire) {
+                    setUnlocked(prev => ({ ...prev, fire: true }));
+                    addLog("the soot-shell warms. you can see the shapes of the room now.");
+                }
+                if (fireIntensity > 50 && !unlocked.scavenge) {
+                    setUnlocked(prev => ({ ...prev, scavenge: true }));
+                    addLog("the air outside the door is visible. the wasteland beckons.");
+                }
+            }, [fireIntensity]);
+
+            // --- CORE LOOPS ---
+            useEffect(() => {
+                if (gameState !== 'PLAYING') return;
+                const timer = setInterval(() => {
+                    setCooldowns(prev => ({
+                        sticks: Math.max(0, prev.sticks - 100),
+                        fire: Math.max(0, prev.fire - 100),
+                        scavenge: Math.max(0, prev.scavenge - 100),
+                        explore: Math.max(0, prev.explore - 100)
+                    }));
+                }, 100);
+                return () => clearInterval(timer);
+            }, [gameState]);
+
+            useEffect(() => {
+                if (gameState !== 'PLAYING') return;
+                const timer = setInterval(() => {
+                    // Fire decay is slower if you have a workbench (insulation)
+                    setFireIntensity(prev => Math.max(0, prev - (unlocked.workshop ? 0.3 : 0.8)));
+                    
+                    setResources(prev => {
+                        let nextCryst = prev.crystallization;
+                        let nextHealth = prev.health;
+                        // Crystallization logic (Suit protects you)
+                        if (fireIntensity < 15 && !unlocked.suit) {
+                            nextCryst = Math.min(100, nextCryst + 1.2);
+                        } else if (fireIntensity > 70) {
+                            nextCryst = Math.max(0, nextCryst - 0.5);
+                        }
+                        
+                        // Health decay from crystallization
+                        if (nextCryst > 40) {
+                            nextHealth = Math.max(0, nextHealth - 0.5);
+                        }
+                        return { ...prev, crystallization: nextCryst, health: nextHealth };
+                    });
+                }, 1000);
+                return () => clearInterval(timer);
+            }, [fireIntensity, unlocked.workshop, unlocked.suit, gameState]);
+
+            // --- GAME OVER CHECK ---
+            useEffect(() => {
+                if (gameState === 'PLAYING') {
+                    if (resources.health <= 0) {
+                        setGameState('GAMEOVER');
+                        setDeathReason("CRITICAL SYSTEM FAILURE: INTEGRITY COMPROMISED. SUBJECT EXPIRED DUE TO TRAUMA/HYPOTHERMIA.");
+                    } else if (resources.crystallization >= 100) {
+                        setGameState('GAMEOVER');
+                        setDeathReason("COMPLETE PETRIFICATION. SUBJECT HAS SUCCUMBED TO THE ASHEN LUNG.");
+                    }
+                }
+            }, [resources.health, resources.crystallization, gameState]);
+
+            // --- ACTIONS ---
+            const handleTabChange = (tab) => {
+                sfx.click();
+                setActiveTab(tab);
+                if (tab === 'radio') setHasNewRadio(false);
+                if (tab === 'journal') setHasNewJournal(false);
+                if (tab === 'archives') setHasNewArchives(false);
+                if (tab === 'outside') setHasNewWastes(false);
+            }
+
+            const gatherSticks = () => {
+                if (cooldowns.sticks > 0) return;
+                setCooldowns(prev => ({ ...prev, sticks: 1500 }));
+                setResources(prev => ({ ...prev, sticks: prev.sticks + 1 }));
+                addLog("tore a piece of dry infrastructure from the wall.");
+            };
+
+            const lightFire = () => {
+                if (cooldowns.fire > 0 || resources.sticks < 1) return;
+                setCooldowns(prev => ({ ...prev, fire: 800 }));
+                setResources(prev => ({ ...prev, sticks: prev.sticks - 1 }));
+                setFireIntensity(prev => Math.min(100, prev + 22));
+                if (fireIntensity === 0) addLog("the wood catches. the ashen grey recedes.");
+            };
+
+            const scavengeWastes = () => {
+                if (cooldowns.scavenge > 0) return;
+                setCooldowns(prev => ({ ...prev, scavenge: 4000 }));
+                setTimeout(() => {
+                    if (Math.random() > 0.65) {
+                        const newPOI = generatePOI();
+                        setUnlocked(prev => ({ ...prev, discoveredPOIs: [newPOI, ...prev.discoveredPOIs].slice(0, 5) }));
+                        markNew(newPOI.id);
+                        setHasNewWastes(true);
+                        addLog(`spotted ${newPOI.name} through the haze.`);
+                        sfx.success();
+                    } else {
+                        // Chance for rare tech
+                        const roll = Math.random();
+                        if (roll > 0.9) {
+                            setResources(prev => ({ ...prev, tech: prev.tech + 1 }));
+                            addLog(`dug up an intact circuit board from the snow.`);
+                            sfx.success();
+                        } else {
+                            // res is picked from resPool
+                            const resPool = ['scrap', 'meat', 'fur'];
+                            const res = resPool[Math.floor(Math.random() * resPool.length)];
+                            setResources(prev => ({ ...prev, [res]: prev[res] + 1 }));
+                            addLog(`pulled some ${res} from a frozen drift.`);
+                        }
+                    }
+                }, 500);
+            };
+
+            const exploreSite = () => {
+                if (!activePOI || cooldowns.explore > 0) return;
+                setCooldowns(prev => ({ ...prev, explore: 3000 }));
+                addLog(`searching the ruins of the ${activePOI.name}...`);
+                
+                setTimeout(() => {
+                    const availableLore = LORE_POOL.filter(l => !discoveredLoreIds.includes(l.id));
+                    
+                    if (Math.random() > 0.6 && availableLore.length > 0) {
+                        const found = availableLore[Math.floor(Math.random() * availableLore.length)];
+                        setDiscoveredLoreIds(prev => [found.id, ...prev]);
+                        markNew(found.id);
+                        setUnlocked(prev => ({ ...prev, journal: true }));
+                        setHasNewJournal(true);
+                        addLog(`recovered a data fragment. check your journal.`);
+                        sfx.success();
+                    } else {
+                        const effect = activePOI.effect;
+                        setResources(prev => ({
+                            ...prev,
+                            sticks: prev.sticks + (effect.sticks || 1),
+                            scrap: prev.scrap + (effect.scrap || 2),
+                            meat: prev.meat + (effect.meat || 0),
+                            tech: prev.tech + (effect.tech || (Math.random() > 0.8 ? 1 : 0)), // Small chance of tech everywhere
+                            fur: prev.fur + (effect.fur || 0),
+                            health: Math.max(0, Math.min(100, prev.health + (effect.health || 0))),
+                            crystallization: Math.min(100, prev.crystallization + (effect.crystallization || 0))
+                        }));
+                        addLog(`salvaged components. ${effect.tech ? 'Found rare tech.' : ''}`);
+                    }
+                }, 1000);
+            };
+
+            const buildWorkshop = () => {
+                if (resources.scrap >= 15) {
+                    sfx.success();
+                    setResources(prev => ({ ...prev, scrap: prev.scrap - 15 }));
+                    setUnlocked(prev => ({ ...prev, workshop: true, archives: true }));
+                    setHasNewArchives(true);
+                    addLog("workshop online. insulation improved. advanced crafting unlocked.");
+                } else {
+                    sfx.error();
+                }
+            };
+
+            const buildSuit = () => {
+                if (resources.tech >= 5 && resources.fur >= 10 && resources.scrap >= 20) {
+                    sfx.success();
+                    setResources(prev => ({ ...prev, tech: prev.tech - 5, fur: prev.fur - 10, scrap: prev.scrap - 20 }));
+                    setUnlocked(prev => ({ ...prev, suit: true }));
+                    addLog("suit fabrication complete. passive crystallization neutralized.");
+                } else {
+                    sfx.error();
+                }
+            };
+
+            const buildBattery = () => {
+                if (resources.tech >= 20 && resources.scrap >= 50) {
+                    sfx.success();
+                    setGameState('VICTORY');
+                    setRadioMessages(prev => [RADIO_LOGS[4], ...prev]);
+                } else {
+                    sfx.error();
+                }
+            };
+
+            const backgroundStyle = {
+                background: `radial-gradient(circle at center, rgba(160, 80, 20, ${fireIntensity / 350}) 0%, rgba(0, 0, 0, 1) 85%)`
+            };
+
+            // --- START SCREEN ---
+            if (gameState === 'START') {
+                return (
+                    <div className="min-h-screen bg-black text-amber-500 font-mono flex flex-col items-center justify-center p-8 relative overflow-hidden">
+                        <div className="scanline" />
+                        <div className="max-w-md w-full text-center space-y-8 relative z-10 animate-in">
+                            <Zap size={64} className="mx-auto text-amber-600 animate-pulse" />
+                            <div>
+                                <h1 className="text-5xl font-bold tracking-[0.2em] mb-4 text-amber-500 terminal-glow">THE SPARK</h1>
+                                <p className="text-sm uppercase tracking-widest text-zinc-600">Remnant Protocol OS v1.5</p>
+                            </div>
+                            <div className="space-y-4 pt-8">
+                                <button 
+                                    onClick={initAudio}
+                                    className="w-full py-4 border border-amber-900 hover:bg-amber-950/30 text-amber-500 hover:text-amber-300 uppercase tracking-[0.25em] text-xs font-bold transition-all"
+                                >
+                                    Initialize System
+                                </button>
+                                <p className="text-[10px] text-zinc-700 uppercase">Audio/Visual Output Required</p>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // --- VICTORY SCREEN ---
+            if (gameState === 'VICTORY') {
+                return (
+                    <div className="min-h-screen bg-black text-amber-500 font-mono flex flex-col items-center justify-center p-8 relative overflow-hidden">
+                        <div className="scanline" />
+                        <div className="max-w-xl w-full text-center space-y-8 relative z-10 animate-in">
+                            <Zap size={64} className="mx-auto text-amber-400" />
+                            <div>
+                                <h1 className="text-4xl font-bold tracking-[0.2em] mb-4 text-amber-400 terminal-glow">PROTOCOL COMPLETE</h1>
+                                <p className="text-sm leading-relaxed text-amber-200/80 mb-6">
+                                    The Prototype Fusion Battery has ignited. The thermal output is expanding beyond the soot-shell. 
+                                    The ash clouds above Sector 4-A are dissipating. 
+                                    <br/><br/>
+                                    You can see the stars.
+                                </p>
+                                <p className="text-xs uppercase tracking-widest text-zinc-500 border-t border-b border-zinc-800 py-4 mb-6">
+                                    Remnant Data Successfully Uploaded to The Spire.
+                                </p>
+                            </div>
+                            <button 
+                                onClick={resetGame}
+                                className="w-full py-4 border border-amber-900 hover:bg-amber-950/30 text-amber-500 hover:text-amber-400 uppercase tracking-[0.25em] text-xs font-bold transition-all"
+                            >
+                                Re-Initialize Simulation
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            // --- GAME OVER SCREEN ---
+            if (gameState === 'GAMEOVER') {
+                return (
+                    <div className="min-h-screen bg-black text-red-500 font-mono flex flex-col items-center justify-center p-8 relative overflow-hidden">
+                        <div className="scanline" />
+                        <div className="max-w-md w-full text-center space-y-8 relative z-10">
+                            <Skull size={64} className="mx-auto animate-pulse text-red-600" />
+                            <div>
+                                <h1 className="text-4xl font-bold tracking-[0.2em] mb-4 text-red-600 terminal-glow">SIGNAL LOST</h1>
+                                <p className="text-xs uppercase tracking-widest text-red-800 border-t border-b border-red-900 py-4 mb-6">{deathReason}</p>
+                            </div>
+                            <button 
+                                onClick={resetGame}
+                                className="w-full py-4 border border-red-900 hover:bg-red-950/30 text-red-500 hover:text-red-400 uppercase tracking-[0.25em] text-xs font-bold transition-all animate-in"
+                            >
+                                Initiate Remnant Protocol v1.3 (Reboot)
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen glow-transition flex flex-col items-center p-4 md:p-8" style={backgroundStyle}>
+                    <div className="scanline" />
+                    
+                    <div className="max-w-5xl w-full grid grid-cols-1 md:grid-cols-3 gap-8 relative z-10">
+                        
+                        {/* LEFT: STATUS & LOGS */}
+                        <div className="md:col-span-1 flex flex-col border-r border-zinc-800 pr-6 h-[85vh]">
+                            <div className="space-y-5 mb-8">
+                                <div>
+                                    <div className="flex justify-between items-end mb-1">
+                                        <span className="text-[10px] uppercase tracking-[0.2em] text-zinc-500 font-bold">Ashen Lung</span>
+                                        <span className={`text-xs font-mono ${resources.crystallization > 40 ? 'text-amber-500 animate-pulse' : 'text-zinc-600'}`}>{Math.round(resources.crystallization)}%</span>
+                                    </div>
+                                    <div className="h-1 w-full bg-zinc-900 rounded-full overflow-hidden border border-zinc-800/50">
+                                        <div className="h-full bg-zinc-500 transition-all duration-500" style={{ width: `${resources.crystallization}%` }} />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div className="flex justify-between items-end mb-1">
+                                        <span className="text-[10px] uppercase tracking-[0.2em] text-zinc-500 font-bold">Integrity</span>
+                                        <span className="text-xs font-mono">{Math.round(resources.health)}%</span>
+                                    </div>
+                                    <div className="h-1 w-full bg-zinc-900 rounded-full overflow-hidden border border-zinc-800/50">
+                                        <div className="h-full bg-emerald-700 transition-all duration-500" style={{ width: `${resources.health}%` }} />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex-1 overflow-y-auto scrollbar-hide space-y-3 pb-4">
+                                {logs.map(log => (
+                                    <div key={log.id} className="animate-in text-[11px] leading-relaxed opacity-60 hover:opacity-100 transition-opacity border-l border-zinc-800/50 pl-3">{log.text}</div>
+                                ))}
+                                <div ref={logEndRef} />
+                            </div>
+
+                            <div className="pt-6 border-t border-zinc-900">
+                                <div className="h-1 w-full bg-zinc-900 rounded-full overflow-hidden mb-1">
+                                    <div className="h-full bg-amber-600 transition-all duration-1000" style={{ width: `${fireIntensity}%` }} />
+                                </div>
+                                <p className="text-[9px] text-zinc-600 uppercase text-center tracking-[0.2em] font-bold">Atmospheric Updraft: {Math.round(fireIntensity)}%</p>
+                            </div>
+                        </div>
+
+                        {/* CENTER/RIGHT: INTERACTION */}
+                        <div className="md:col-span-2 flex flex-col">
+                            {/* Inventory */}
+                            <div className="grid grid-cols-5 gap-2 mb-8 bg-zinc-900/10 p-5 border border-zinc-800/50 rounded-sm backdrop-blur-md">
+                                <div className="flex flex-col"><span className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold">Timber</span><span className="text-xl font-bold text-amber-100/90">{resources.sticks}</span></div>
+                                <div className="flex flex-col"><span className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold">Scrap</span><span className="text-xl font-bold text-blue-200/90">{resources.scrap}</span></div>
+                                <div className="flex flex-col"><span className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold">Tech</span><span className="text-xl font-bold text-purple-300/90">{resources.tech}</span></div>
+                                <div className="flex flex-col"><span className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold">Meat</span><span className="text-xl font-bold text-emerald-200/90">{resources.meat}</span></div>
+                                <div className="flex flex-col"><span className="text-[9px] text-zinc-500 uppercase tracking-widest font-bold">Hide</span><span className="text-xl font-bold text-zinc-400/90">{resources.fur}</span></div>
+                            </div>
+
+                            {/* Navigation */}
+                            <div className="flex flex-wrap gap-6 mb-8 border-b border-zinc-900 pb-2 overflow-x-auto scrollbar-hide">
+                                <button onClick={() => {handleTabChange('room'); setActivePOI(null)}} className={`text-[11px] uppercase tracking-[0.2em] pb-2 px-1 font-bold transition-all ${activeTab === 'room' ? 'text-amber-500 border-b border-amber-500' : 'text-zinc-600 hover:text-zinc-400'}`}>The Room</button>
+                                
+                                {unlocked.scavenge && <button onClick={() => handleTabChange('outside')} className={`text-[11px] uppercase tracking-[0.2em] pb-2 px-1 font-bold transition-all relative ${activeTab === 'outside' ? 'text-amber-500 border-b border-amber-500' : 'text-zinc-600 hover:text-zinc-400'}`}>
+                                    The Wastes {hasNewWastes && <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-amber-500 rounded-full animate-distress" />}
+                                </button>}
+                                
+                                <button onClick={() => {handleTabChange('radio'); setHasNewRadio(false)}} className={`text-[11px] uppercase tracking-[0.2em] pb-2 px-1 font-bold transition-all relative ${activeTab === 'radio' ? 'text-amber-500 border-b border-amber-500' : 'text-zinc-600 hover:text-zinc-400'}`}>
+                                    Radio {hasNewRadio && <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-amber-500 rounded-full animate-distress" />}
+                                </button>
+                                
+                                <button onClick={() => handleTabChange('archives')} className={`text-[11px] uppercase tracking-[0.2em] pb-2 px-1 font-bold transition-all relative ${activeTab === 'archives' ? 'text-amber-500 border-b border-amber-500' : 'text-zinc-600 hover:text-zinc-400'}`}>
+                                    Archives {hasNewArchives && <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-amber-500 rounded-full animate-distress" />}
+                                </button>
+                                
+                                {unlocked.journal && <button onClick={() => handleTabChange('journal')} className={`text-[11px] uppercase tracking-[0.2em] pb-2 px-1 font-bold transition-all relative ${activeTab === 'journal' ? 'text-amber-500 border-b border-amber-500' : 'text-zinc-600 hover:text-zinc-400'}`}>
+                                    Journal {hasNewJournal && <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-amber-500 rounded-full animate-distress" />}
+                                </button>}
+                                
+                                {unlocked.workshop && <button onClick={() => handleTabChange('workshop')} className={`text-[11px] uppercase tracking-[0.2em] pb-2 px-1 font-bold transition-all ${activeTab === 'workshop' ? 'text-amber-500 border-b border-amber-500' : 'text-zinc-600 hover:text-zinc-400'}`}>Workbench</button>}
+                            </div>
+
+                            {/* Content Panels */}
+                            <div className="space-y-6">
+                                {activeTab === 'room' && (
+                                    <div className="grid grid-cols-1 gap-4 max-w-md">
+                                        <CooldownButton onClick={gatherSticks} cooldown={cooldowns.sticks} max={1500}><Package size={14} /> Salvage Infrastructure</CooldownButton>
+                                        <CooldownButton onClick={lightFire} cooldown={cooldowns.fire} max={800} className="hover:bg-amber-950/20"><Flame size={14} /> Stoke the Shell</CooldownButton>
+                                        {!unlocked.workshop && unlocked.scavenge && (
+                                            <button onClick={buildWorkshop} className="w-full px-6 py-4 border border-zinc-800 bg-zinc-900/20 hover:border-amber-900/50 hover:bg-amber-900/10 text-[11px] uppercase tracking-widest flex items-center justify-center gap-3 font-bold transition-all"><Hammer size={16} /> Construct Workbench (15 Scrap)</button>
+                                        )}
+                                    </div>
+                                )}
+
+                                {activeTab === 'outside' && !activePOI && (
+                                    <div className="space-y-6 animate-in overflow-y-auto max-h-[55vh] pr-4 scrollbar-hide">
+                                        <CooldownButton onClick={scavengeWastes} cooldown={cooldowns.scavenge} max={4000}><Compass size={14} /> Venture into the Grey</CooldownButton>
+                                        <div className="space-y-3 pt-6 border-t border-zinc-900">
+                                            <span className="text-[10px] uppercase tracking-widest text-zinc-500 font-bold">Known Landmarks</span>
+                                            {unlocked.discoveredPOIs.map(poi => (
+                                                <button 
+                                                    key={poi.id} 
+                                                    onClick={() => {sfx.click(); setActivePOI(poi); markSeen(poi.id);}} 
+                                                    onMouseEnter={() => markSeen(poi.id)}
+                                                    className="w-full p-5 border border-zinc-800 bg-zinc-900/20 hover:bg-zinc-800/40 flex justify-between items-center group transition-all rounded-sm relative"
+                                                >
+                                                    <div className="text-left">
+                                                        <span className={`text-xs uppercase tracking-widest font-bold block mb-0.5 ${poi.color}`}>{poi.name}</span>
+                                                        <span className="text-[9px] text-zinc-600 uppercase tracking-tighter">{poi.trait} Condition</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        {newItems.includes(poi.id) && <span className="text-[8px] bg-amber-500/80 text-black px-1.5 py-0.5 rounded font-bold animate-pulse">NEW</span>}
+                                                        <MapPin size={14} className="text-zinc-700 group-hover:text-amber-500 transition-colors" />
+                                                    </div>
+                                                </button>
+                                            ))}
+                                            {unlocked.discoveredPOIs.length === 0 && <p className="text-[11px] text-zinc-700 italic">The sector map is currently blank.</p>}
+                                        </div>
+                                        <div className="h-10" />
+                                    </div>
+                                )}
+
+                                {activeTab === 'outside' && activePOI && (
+                                    <div className="space-y-6 animate-in">
+                                        <div className="p-8 border border-zinc-800 bg-zinc-900/30 rounded-sm">
+                                            <h3 className={`text-sm uppercase tracking-[0.3em] font-bold mb-3 ${activePOI.color}`}>{activePOI.name}</h3>
+                                            <p className="text-[11px] text-zinc-500 leading-relaxed italic uppercase">Sector Trait: {activePOI.trait}. The atmospheric pressure here is oppressive.</p>
+                                        </div>
+                                        <CooldownButton onClick={exploreSite} cooldown={cooldowns.explore} max={3000} className="bg-zinc-100 text-black font-bold py-4">Search the Ruins</CooldownButton>
+                                        <button onClick={() => {sfx.click(); setActivePOI(null)}} className="w-full py-4 border border-zinc-800 text-[10px] uppercase tracking-widest text-zinc-600 hover:text-zinc-400 transition-all font-bold">Return to Haze</button>
+                                    </div>
+                                )}
+
+                                {activeTab === 'radio' && (
+                                    <div className="space-y-4 animate-in overflow-y-auto max-h-[55vh] pr-4 scrollbar-hide">
+                                        <div className="flex items-center gap-2 mb-4 sticky top-0 bg-black/80 backdrop-blur-sm pb-2 z-10">
+                                            <Radio size={16} className="text-amber-500" />
+                                            <span className="text-[10px] uppercase tracking-widest font-bold">Frequency: 114.2 MHZ (Encrypted)</span>
+                                        </div>
+                                        {radioMessages.length === 0 ? (
+                                            <div className="p-8 border border-zinc-900 bg-zinc-950 text-center">
+                                                <p className="text-[11px] text-zinc-700 italic uppercase tracking-tighter">Searching for signals...</p>
+                                            </div>
+                                        ) : (
+                                            radioMessages.map((msg, i) => (
+                                                <div 
+                                                    key={i} 
+                                                    onMouseEnter={() => markSeen(msg.id)}
+                                                    className="p-5 border-l-2 border-amber-900/50 bg-zinc-900/20 terminal-glow relative"
+                                                >
+                                                    <div className="flex justify-between items-start mb-2">
+                                                        <span className="text-[9px] font-bold tracking-[0.2em] text-amber-600 block">{msg.sender} // TRANSMISSION</span>
+                                                        {newItems.includes(msg.id) && <span className="text-[8px] bg-amber-500/80 text-black px-1.5 py-0.5 rounded font-bold animate-pulse">NEW</span>}
+                                                    </div>
+                                                    <p className="text-[12px] leading-relaxed text-zinc-400 opacity-90 italic">"{msg.text}"</p>
+                                                </div>
+                                            ))
+                                        )}
+                                        <div className="h-10" />
+                                    </div>
+                                )}
+
+                                {activeTab === 'archives' && (
+                                    <div className="space-y-8 animate-in overflow-y-auto max-h-[55vh] pr-6 scrollbar-hide">
+                                        <div className="flex items-center gap-3 border-b border-zinc-800 pb-4 mb-4">
+                                            <Database size={18} className="text-amber-500" />
+                                            <div>
+                                                <h2 className="uppercase tracking-[0.3em] text-xs font-bold text-amber-600">The Remnant Protocol</h2>
+                                                <p className="text-[9px] text-zinc-600 uppercase tracking-tighter">Spire Local Cache // Unencrypted</p>
+                                            </div>
+                                        </div>
+                                        {WORLD_ARCHIVES.map((chapter, idx) => (
+                                            <div key={idx} className="space-y-3 group border-l border-zinc-800 pl-6 py-2 transition-colors hover:border-amber-900/50">
+                                                <h4 className="text-[11px] font-bold text-amber-200/80 tracking-[0.2em] uppercase group-hover:text-amber-500 transition-colors">{chapter.title}</h4>
+                                                <p className="text-[13px] text-zinc-500 leading-relaxed terminal-glow opacity-80">{chapter.content}</p>
+                                            </div>
+                                        ))}
+                                        <div className="h-20" />
+                                    </div>
+                                )}
+
+                                {activeTab === 'journal' && (
+                                    <div className="space-y-6 animate-in overflow-y-auto max-h-[55vh] pr-4 scrollbar-hide">
+                                        <div className="flex items-center gap-3 border-b border-zinc-800 pb-3 mb-6">
+                                            <BookOpen size={16} className="text-amber-500" />
+                                            <span className="uppercase tracking-[0.2em] text-xs font-bold">Recovered Scavenger Data</span>
+                                        </div>
+                                        {discoveredLoreIds.length === 0 ? (
+                                            <p className="text-[11px] text-zinc-600 italic uppercase">The data-vault is empty. Scour the ruins for physical media.</p>
+                                        ) : (
+                                            discoveredLoreIds.map((id) => {
+                                                const lore = LORE_POOL.find(l => l.id === id);
+                                                return (
+                                                    <div 
+                                                        key={id} 
+                                                        onMouseEnter={() => markSeen(id)}
+                                                        className="p-6 bg-zinc-950 border border-zinc-900 text-[13px] italic text-zinc-400 leading-relaxed border-l-amber-900/50 border-l-2 terminal-glow animate-in relative"
+                                                    >
+                                                        <div className="flex justify-between items-start mb-2">
+                                                            <span className="text-[8px] uppercase not-italic text-amber-900/80 font-bold tracking-widest">UID: {id} // CATEGORY: {lore?.category}</span>
+                                                            {newItems.includes(id) && <span className="text-[8px] bg-amber-500/80 text-black px-1.5 py-0.5 rounded font-bold animate-pulse">NEW</span>}
+                                                        </div>
+                                                        "{lore?.text}"
+                                                    </div>
+                                                );
+                                            })
+                                        )}
+                                        <div className="h-20" />
+                                    </div>
+                                )}
+
+                                {activeTab === 'workshop' && (
+                                    <div className="grid grid-cols-1 gap-4 animate-in overflow-y-auto max-h-[55vh] pr-4 scrollbar-hide">
+                                        <div className="p-6 border border-zinc-800 bg-zinc-900/10 flex justify-between items-center group transition-all hover:bg-zinc-900/20">
+                                            <div className="space-y-1">
+                                                <span className="text-xs uppercase font-bold tracking-[0.15em] text-zinc-400">Ashen Lung Treatment</span>
+                                                <p className="text-[10px] text-zinc-600 uppercase tracking-tighter italic">Purge 25% crystallization with concentrated nutrients.</p>
+                                            </div>
+                                            <button 
+                                                onClick={() => { 
+                                                    if(resources.meat >= 4) { 
+                                                        sfx.success();
+                                                        setResources(r=>({...r, meat: r.meat-4, crystallization: Math.max(0, r.crystallization-25)})); 
+                                                        addLog("consumed meat to purge ashen crystals."); 
+                                                    } else { sfx.error(); }
+                                                }}
+                                                className="px-5 py-2 border border-zinc-700 text-[10px] font-bold hover:bg-zinc-800 transition-colors uppercase tracking-widest"
+                                            >
+                                                4 MEAT
+                                            </button>
+                                        </div>
+                                        
+                                        {!unlocked.suit ? (
+                                            <div className="p-6 border border-zinc-800 bg-zinc-900/10 flex justify-between items-center group transition-all hover:bg-zinc-900/20">
+                                                <div className="space-y-1">
+                                                    <span className="text-xs uppercase font-bold tracking-[0.15em] text-purple-300">Dust-Walker Suit</span>
+                                                    <p className="text-[10px] text-zinc-600 uppercase tracking-tighter italic">Neutralizes passive crystallization. Allows safe travel.</p>
+                                                </div>
+                                                <button 
+                                                    onClick={buildSuit}
+                                                    className="px-5 py-2 border border-zinc-700 text-[10px] font-bold hover:bg-zinc-800 transition-colors uppercase tracking-widest text-right"
+                                                >
+                                                    <span className="block text-purple-400">5 TECH</span>
+                                                    <span className="block">10 FUR</span>
+                                                    <span className="block">20 SCRAP</span>
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <div className="p-6 border border-emerald-900/30 bg-emerald-900/10 flex justify-between items-center">
+                                                <div className="space-y-1">
+                                                    <span className="text-xs uppercase font-bold tracking-[0.15em] text-emerald-500">Dust-Walker Suit Active</span>
+                                                    <p className="text-[10px] text-emerald-700 uppercase tracking-tighter italic">Environmental shielding at 100% efficiency.</p>
+                                                </div>
+                                                <Check className="text-emerald-500" />
+                                            </div>
+                                        )}
+
+                                        <div className="p-6 border border-zinc-800 bg-zinc-900/10 flex justify-between items-center group transition-all hover:bg-zinc-900/20">
+                                            <div className="space-y-1">
+                                                <span className="text-xs uppercase font-bold tracking-[0.15em] text-amber-500">Prototype Fusion Battery</span>
+                                                <p className="text-[10px] text-zinc-600 uppercase tracking-tighter italic">Ignite the Spark. Clear the Sky. End the Silence.</p>
+                                            </div>
+                                            <button 
+                                                onClick={buildBattery}
+                                                className="px-5 py-2 border border-zinc-700 text-[10px] font-bold hover:bg-zinc-800 transition-colors uppercase tracking-widest text-right"
+                                            >
+                                                <span className="block text-purple-400">20 TECH</span>
+                                                <span className="block">50 SCRAP</span>
+                                            </button>
+                                        </div>
+                                        <div className="h-10" />
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Footer HUD */}
+                    <div className="fixed bottom-0 left-0 w-full p-4 border-t border-zinc-900 bg-black/90 backdrop-blur-2xl flex justify-between items-center z-50">
+                        <div className="flex items-center gap-6">
+                            <div className="flex flex-col">
+                                <span className="text-[8px] text-zinc-600 uppercase font-bold tracking-widest">Soot-Shell Location</span>
+                                <span className="text-[10px] text-zinc-400 font-bold tracking-[0.3em]">SECTOR 4-A // B-3321</span>
+                            </div>
+                        </div>
+                        <div className="opacity-40 flex items-center gap-3">
+                            <span className="text-[10px] uppercase tracking-[0.3em] font-bold italic">The Spark OS v1.5</span>
+                            <Zap size={14} className="text-amber-500" />
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
